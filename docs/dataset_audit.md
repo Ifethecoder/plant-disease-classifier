@@ -22,7 +22,9 @@ duplicate paths.
 |---|---:|
 | Published training images | 43,596 |
 | Published test images | 10,709 |
-| Shared leaf identifiers under upstream rules | 227 |
+| Identical image paths across published splits | 0 |
+| Shared identifiers resolved through the leaf map | 0 |
+| Shared filename-based fallback identifiers | 227 |
 | Training images excluded for overlap | 290 |
 | Fixed validation images, seed 42 | 8,646 |
 | Eligible training pool after validation | 34,660 |
@@ -39,10 +41,17 @@ of 10.43%. The groups are nested across fractions, and validation stays fixed fo
 a given seed. Each experiment saves the class mapping and exact selected indices.
 
 The upstream rules use filename fallbacks for 10,518 training and 2,676 test images.
-These groups stay intact, with training groups shared with test conservatively
-excluded. Unknown physical-leaf identities remain a limitation. Checks on cached
-real metadata after the refactor confirmed known leaf-ID disjointness for all four
-fractions, with unchanged class ordering and selected indices.
+All 227 shared identifiers came from these fallbacks. For example, the
+[loader](../src/dataset.py) strips the unique prefix, extension and copy suffix
+from two corn image names ending in `RS_GLSp 4620.JPG` and `RS_GLSp 4620 copy.jpg`.
+Both resolve to `fallback_RS_GLSp 4620`. A filename match can flag a possible
+duplicate, but it cannot establish that two photos show the same physical leaf.
+Different fallback names could also conceal a shared leaf.
+
+Regenerating the final 30% split from cached metadata with seed 42 reproduced
+the saved Colab `splits.json` exactly. All 290 excluded training records matched
+shared fallback identifiers. The selected training, validation and test sets
+had no resolved identifiers in common across any pair and each covered all 38 classes.
 
 The notebook includes executable metadata-audit cells before the image download.
 They print counts and shared identifiers, then check leaf-ID separation and class
