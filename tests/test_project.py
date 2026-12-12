@@ -180,8 +180,9 @@ def test_inference_label_and_confidence(tmp_path):
     assert result["confidence"] == pytest.approx(torch.tensor([0., 2.]).softmax(0)[1].item())
 
 
-def test_notebook_is_valid_and_has_no_error_outputs():
-    path = Path(__file__).resolve().parents[1] / "notebooks/progress_demo.ipynb"
+@pytest.mark.parametrize("name", ["progress_demo", "final_experiments"])
+def test_notebook_is_valid_and_has_no_error_outputs(name):
+    path = Path(__file__).resolve().parents[1] / "notebooks" / f"{name}.ipynb"
     notebook = nbformat.read(path, as_version=4)
     nbformat.validate(notebook)
     for cell in notebook.cells:

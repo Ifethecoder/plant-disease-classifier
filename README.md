@@ -1,5 +1,7 @@
 # Plant disease classification
 
+[![Open final experiments in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Ifethecoder/plant-disease-classifier/blob/main/notebooks/final_experiments.ipynb)
+
 In this Deep Learning project, I investigate **how ImageNet pretraining affects
 plant disease classification when labeled training data is limited**. The comparison
 uses ResNet-18 with random weights and ResNet-18 with ImageNet-pretrained weights.
@@ -66,7 +68,24 @@ an inference example. This summary uses those saved outputs; the GPU experiment
 was not rerun locally. Checkpoints and separate result files are saved in the
 configured Google Drive run directory and are not committed to Git.
 
-## Running the demo in Colab
+## Final experiments in Colab
+
+Open the [final notebook](notebooks/final_experiments.ipynb) using the badge above.
+Select a Python 3.12 GPU runtime. Section 1 clones this repository and checks out
+commit `a775e82`. Restart the session after installation and rerun section 1.
+If GitHub access fails, the notebook includes a ZIP fallback.
+
+Run sections 2–5 to check Google Drive for earlier checkpoints, verify splits,
+preview training augmentation and estimate GPU time. This downloads the 2.18 GB
+image archive. The planned comparison uses 10,530 training images and 10 epochs
+each for random initialization, ImageNet fine-tuning and ImageNet fine-tuning
+with random affine augmentation. The results above are from the earlier experiment.
+
+Enable training in section 6 only after checking the preview and runtime estimate.
+Review validation results in section 7 before freezing the selection in section 8.
+Reserve section 9 for final held-out evaluation. All three switches default to off.
+
+## Running the progress demo in Colab
 
 1. **Notebook:** [progress_demo.ipynb opens in Colab](https://colab.research.google.com/github/Ifethecoder/plant-disease-classifier/blob/main/notebooks/progress_demo.ipynb).
    Another route is **File → Open notebook → GitHub**, using `Ifethecoder/plant-disease-classifier`.
