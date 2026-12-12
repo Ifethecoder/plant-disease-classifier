@@ -71,8 +71,11 @@ configured Google Drive run directory and are not committed to Git.
 ## Final experiments in Colab
 
 Open the [final notebook](notebooks/final_experiments.ipynb) using the badge above.
-Select a Python 3.12 GPU runtime. Section 1 clones this repository and checks out
-commit `a775e82`. Restart the session after installation and rerun section 1.
+Start with Colab's default GPU runtime. Section 1 accepts Python 3.11–3.13,
+checks the bundled PyTorch and torchvision with a GPU forward pass, and installs
+only missing runtime packages. Restart and rerun section 1 if prompted.
+The notebook checks out commit `a775e82` and records the actual Python and
+library versions in each run's settings. Use the same environment when resuming.
 If GitHub access fails, the notebook includes a ZIP fallback.
 
 Run sections 2–5 to check Google Drive for earlier checkpoints, verify splits,
