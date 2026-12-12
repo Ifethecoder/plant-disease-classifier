@@ -126,6 +126,8 @@ The [three training runs](settings.json) took about 90 minutes combined on a Col
 
 **Data and images.** Leaf photographs from [PlantVillage](https://huggingface.co/datasets/mohanty/PlantVillage) by Hughes and Salathé, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Figures include resized, annotated and transformed examples.
 
-**AI assistance.** I was responsible for defining the project scope, selecting the dataset and model architecture, designing the evaluation methodology, conducting training runs, and interpreting the results. I also made decisions about how to incorporate my professor's feedback, improve the application, and address its limitations while working within the available computational resources.
+## AI assistance
+
+I was responsible for defining the project scope, selecting the dataset and model architecture, designing the evaluation methodology, conducting training runs, and interpreting the results. I also made decisions about how to incorporate my professor's feedback, improve the application, and address its limitations while working within the available computational resources.
 
 I used ChatGPT and Codex to assist with brainstorming, understanding deep learning concepts, implementing and debugging code. Throughout the project, I guided the implementation, reviewed technical decisions, and worked to understand the underlying code, methodology, and results.
