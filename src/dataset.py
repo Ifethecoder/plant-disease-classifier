@@ -17,6 +17,9 @@ REPO_ID = "mohanty/PlantVillage"
 REVISION = "9e97599868962bd0079b8db4b7f1efa9185fa1e7"
 MEAN = (0.485, 0.456, 0.406)
 STD = (0.229, 0.224, 0.225)
+AFFINE = dict(degrees=20, translate=(0.1, 0.1), scale=(0.85, 1.15),
+              shear=10, interpolation=transforms.InterpolationMode.BILINEAR,
+              fill=(128, 128, 128))
 
 
 def seed_everything(seed: int) -> None:
@@ -127,12 +130,16 @@ def make_splits(metadata: dict, fraction: float = 0.1, seed: int = 42,
 
 def load_images(metadata: dict, splits: dict, cache_dir: str | Path) -> Dataset:
     """Extract only the selected training and validation images from the cached archive."""
+    selected = sorted(set(splits["train_indices"] + splits["validation_indices"]))
+    return _extract_images(metadata, "train", selected, cache_dir)
+
+
+def _extract_images(metadata, split, selected, cache_dir):
     cache_dir = Path(cache_dir).resolve()
     cache_dir.mkdir(parents=True, exist_ok=True)
     archive = hf_hub_download(REPO_ID, "data.zip", repo_type="dataset", revision=REVISION,
                               cache_dir=str(cache_dir / "hub"))
-    records = metadata["records"]["train"]
-    selected = sorted(set(splits["train_indices"] + splits["validation_indices"]))
+    records = metadata["records"][split]
     rows = []
     with zipfile.ZipFile(archive) as z:
         members = z.namelist()
@@ -160,12 +167,14 @@ def load_images(metadata: dict, splits: dict, cache_dir: str | Path) -> Dataset:
     return Dataset.from_list(rows, features=features)
 
 
-def image_transform(image_size: int = 224):
+def image_transform(image_size: int = 224, *, affine=False):
     if image_size < 32:
         raise ValueError("image_size must be at least 32")
     # Both models use ImageNet normalization to keep preprocessing consistent.
-    return transforms.Compose([transforms.Resize((image_size, image_size)), transforms.ToTensor(),
-                               transforms.Normalize(MEAN, STD)])
+    steps = [transforms.Resize((image_size, image_size))]
+    if affine:
+        steps.append(transforms.RandomAffine(**AFFINE))
+    return transforms.Compose([*steps, transforms.ToTensor(), transforms.Normalize(MEAN, STD)])
 
 
 class LeafDataset(TorchDataset):
@@ -183,14 +192,21 @@ class LeafDataset(TorchDataset):
 
 
 def make_loaders(development: Dataset, splits: dict, batch_size=32, seed=42,
-                 num_workers=0, image_size=224):
+                 num_workers=0, image_size=224, *, affine=False):
     if batch_size < 2:
         raise ValueError("Use batch_size >= 2 for ResNet training batch normalization")
     lookup = {int(v): i for i, v in enumerate(development["source_index"])}
     loaders = []
     for name in ("train", "validation"):
         indices = [lookup[i] for i in splits[f"{name}_indices"]]
-        data = LeafDataset(development.select(indices), image_transform(image_size))
+        transform = image_transform(image_size, affine=affine and name == "train")
+        data = LeafDataset(development.select(indices), transform)
+        if name == "train":
+            data.settings = {"revision": splits["revision"], "split_seed": splits["seed"],
+                             "fraction": splits["fraction"], "val_fraction": splits["val_fraction"],
+                             "shuffle_seed": seed, "image_size": image_size,
+                             "affine": {**AFFINE, "interpolation": AFFINE["interpolation"].value}
+                             if affine else None, "mean": MEAN, "std": STD}
         # Avoid a one-image training batch because of batch normalization.
         drop_last = name == "train" and len(data) % batch_size == 1
         if len(data) < 2 and name == "train":
@@ -199,3 +215,13 @@ def make_loaders(development: Dataset, splits: dict, batch_size=32, seed=42,
                                   num_workers=num_workers, generator=torch.Generator().manual_seed(seed),
                                   drop_last=drop_last, pin_memory=torch.cuda.is_available()))
     return tuple(loaders)
+
+
+def make_test_loader(metadata, checkpoint, cache_dir, batch_size=32):
+    """Final evaluation only. Use the full published manifest in its original order."""
+    if checkpoint["classes"] != metadata["classes"]:
+        raise ValueError("Checkpoint class order differs from dataset")
+    transform = image_transform(checkpoint["image_size"])
+    indices = range(len(metadata["records"]["test"]))
+    records = _extract_images(metadata, "test", indices, cache_dir)
+    return DataLoader(LeafDataset(records, transform), batch_size=batch_size, shuffle=False)

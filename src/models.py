@@ -18,6 +18,7 @@ def build_model(num_classes, pretrained=False, freeze_backbone=False):
     # Replace ImageNet's 1,000 outputs with the PlantVillage classes.
     model.fc = nn.Linear(model.fc.in_features, num_classes)
     model.freeze_backbone = freeze_backbone
+    model.initialization = weights.name if weights else "random"
     return model
 
 
@@ -25,6 +26,7 @@ def load_model(checkpoint_path, device="cpu"):
     checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
     model = build_model(len(checkpoint["classes"]))
     model.load_state_dict(checkpoint["model_state"])
+    model.initialization = f"checkpoint: {checkpoint_path}"
     return model.to(device).eval(), checkpoint
 
 

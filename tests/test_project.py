@@ -13,8 +13,9 @@ from torch import nn
 from torchvision.models import ResNet18_Weights, resnet18
 
 from src.dataset import (LeafDataset, make_loaders, make_splits,
-                         load_images, resolve_leaf_id, seed_everything)
-from src.evaluate import classification_metrics, evaluate, plot_history, plot_predictions
+                         load_images, make_test_loader, resolve_leaf_id, seed_everything)
+from src.evaluate import (classification_metrics, evaluate, plot_affine_examples,
+                          plot_history, plot_predictions)
 from src.models import build_model, load_model, predict_image
 from src.train import train_model
 
@@ -99,9 +100,19 @@ def test_archive_training_checkpoint_and_evaluation(tmp_path, monkeypatch):
     assert data.features["label"].names == metadata["classes"]
     excluded = tmp_path / "cache/images" / metadata["records"]["test"][0]["image_path"]
     assert not excluded.exists()
-    train_loader, val_loader = make_loaders(data, split, batch_size=4, image_size=64)
+    train_loader, val_loader = make_loaders(data, split, batch_size=4, image_size=64, affine=True)
     second_train, _ = make_loaders(data, split, batch_size=4, image_size=64)
     assert list(train_loader.sampler) == list(second_train.sampler)
+    state = torch.get_rng_state()
+    plot_affine_examples(train_loader, tmp_path / "preview.png")
+    assert torch.equal(state, torch.get_rng_state())
+    assert (tmp_path / "preview.png").is_file()
+    assert not torch.equal(train_loader.dataset[0][0], second_train.dataset[0][0])
+    torch.set_rng_state(state)
+    first = train_loader.dataset[0][0]
+    torch.set_rng_state(state)
+    assert torch.equal(first, train_loader.dataset[0][0])
+    assert torch.equal(val_loader.dataset[0][0], val_loader.dataset[0][0])
     model = build_model(2)
     before = model.fc.weight.detach().clone()
     output = tmp_path / "run"
@@ -114,6 +125,12 @@ def test_archive_training_checkpoint_and_evaluation(tmp_path, monkeypatch):
     assert torch.equal(weights, best.fc.weight)
     assert metrics["accuracy"] == max(row["val_accuracy"] for row in history)
     assert checkpoint["epoch"] in (1, 2)
+    assert checkpoint["settings"]["initialization"] == "random"
+    assert checkpoint["settings"]["affine"]["degrees"] == 20
+    assert checkpoint["settings"]["split_seed"] == 42
+    assert history[-1]["elapsed_seconds"] > history[0]["elapsed_seconds"] > 0
+    assert 0 <= history[0]["train_macro_f1"] <= 1
+    assert history[checkpoint["epoch"] - 1]["val_macro_f1"] == metrics["macro_f1"]
     assert json.loads((output / "history.json").read_text()) == history
     assert len(targets) == len(val_loader.dataset)
     plot_history(history, output / "curves.png")
@@ -122,6 +139,29 @@ def test_archive_training_checkpoint_and_evaluation(tmp_path, monkeypatch):
     record = val_loader.dataset.records[0]
     result = predict_image(record["image"], best, checkpoint["classes"], checkpoint["image_size"])
     assert result["class_name"] == metadata["classes"][predictions[0]]
+
+
+def test_final_loader_uses_only_published_test_in_order(tmp_path, monkeypatch):
+    metadata = example_metadata()
+    rows = metadata["records"]["test"] = metadata["records"]["train"][-3:][::-1]
+    checkpoint = {"classes": metadata["classes"], "image_size": 64}
+    with pytest.raises(ValueError, match="class order"):
+        make_test_loader(metadata, dict(checkpoint, classes=metadata["classes"][::-1]), tmp_path)
+    archive = tmp_path / "test.zip"
+    with zipfile.ZipFile(archive, "w") as zipped:
+        for i, row in enumerate(rows):
+            buffer = BytesIO()
+            Image.new("L", (50, 60), i * 50).save(buffer, format="JPEG")
+            zipped.writestr(row["image_path"], buffer.getvalue())
+    monkeypatch.setattr("src.dataset.hf_hub_download", lambda *args, **kwargs: str(archive))
+    loader = make_test_loader(metadata, checkpoint, tmp_path, batch_size=2)
+    assert loader.dataset.records["image_path"] == [r["image_path"] for r in rows]
+    assert torch.equal(loader.dataset[0][0], loader.dataset[0][0])
+    assert loader.dataset[0][0].shape == (3, 64, 64)
+    model = nn.Sequential(nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(3, 2))
+    _, actual, predicted = evaluate(model, loader, 2)
+    assert actual == [r["label"] for r in rows]
+    assert len(predicted) == 3
 
 
 def test_inference_label_and_confidence(tmp_path):

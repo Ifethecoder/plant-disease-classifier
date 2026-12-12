@@ -9,7 +9,7 @@ import torch
 from sklearn.metrics import accuracy_score, f1_score
 from torch.utils.data import SequentialSampler
 
-from .dataset import MEAN, STD
+from .dataset import MEAN, STD, image_transform
 
 
 def classification_metrics(targets, predictions, num_classes):
@@ -21,7 +21,7 @@ def classification_metrics(targets, predictions, num_classes):
 def evaluate(model, loader, num_classes):
     # Prediction order must match image order when displaying examples.
     if not isinstance(loader.sampler, SequentialSampler) or loader.drop_last:
-        raise ValueError("Validation requires shuffle=False and drop_last=False")
+        raise ValueError("Evaluation requires shuffle=False and drop_last=False")
     model.eval()
     device = next(model.parameters()).device
     targets, predictions = [], []
@@ -47,6 +47,34 @@ def plot_history(history, path):
     plt.close(fig)
 
 
+def display_pixels(image):
+    """Undo ImageNet normalization for plotting."""
+    pixels = image.permute(1, 2, 0).numpy() * np.array(STD) + np.array(MEAN)
+    return np.clip(pixels, 0, 1)
+
+
+def plot_affine_examples(train_loader, path, seed=42):
+    """Preview training pairs without consuming the shuffle or augmentation RNG state."""
+    dataset = train_loader.dataset
+    if not dataset.settings["affine"]:
+        raise ValueError("Use a training loader with affine=True")
+    original = image_transform(dataset.settings["image_size"])
+    indices = np.random.default_rng(seed).choice(len(dataset), min(4, len(dataset)), replace=False)
+    fig, axes = plt.subplots(2, len(indices), figsize=(3 * len(indices), 6), squeeze=False)
+    with torch.random.fork_rng(devices=[]):
+        torch.random.default_generator.manual_seed(seed)
+        for column, index in enumerate(indices):
+            image = dataset.records[int(index)]["image"].convert("RGB")
+            for axis, transform, title in zip(axes[:, column], (original, dataset.transform),
+                                              ("Original", "Random affine")):
+                axis.imshow(display_pixels(transform(image)))
+                axis.set_title(title)
+                axis.axis("off")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+
+
 def plot_predictions(dataset, targets, predictions, classes, path, mistakes_only=False):
     indices = [i for i in range(len(targets))
                if not mistakes_only or targets[i] != predictions[i]][:6]
@@ -57,9 +85,7 @@ def plot_predictions(dataset, targets, predictions, classes, path, mistakes_only
         axis.axis("off")
     for axis, index in zip(axes.flat, indices):
         image, _ = dataset[index]
-        # Reverse normalization only for displaying the image.
-        image = image.permute(1, 2, 0).numpy() * np.array(STD) + np.array(MEAN)
-        axis.imshow(np.clip(image, 0, 1))
+        axis.imshow(display_pixels(image))
         axis.set_title(f"Actual: {classes[targets[index]]}\n"
                        f"Predicted: {classes[predictions[index]]}", fontsize=8)
     fig.tight_layout()
