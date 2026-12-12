@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leaf classifier · PlantVillage</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f6ee;color:#183e30;font:16px/1.55 system-ui,sans-serif}
+main{width:min(960px,92%);margin:5vh auto}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap}
+header{border-bottom:1px solid #c9d3c6;padding-bottom:18px}
+strong{font-size:18px} small,footer{font-size:14px;color:#496357}
+h1{font:normal clamp(38px,6vw,62px)/1.1 Georgia,serif;letter-spacing:-.04em;margin:38px 0 12px}
+p{margin:0 0 20px;max-width:68ch}
+article{display:grid;grid-template-columns:1.2fr 1fr;border-radius:22px;background:white;padding:16px;box-shadow:0 5px 30px #183e300b}
+#photo{background:#eef2e7;border:1px dashed #91ab92;border-radius:14px;display:grid;place-items:center;min-height:340px;position:relative;text-align:center}
+#photo:focus-within{outline:3px solid #507841}
+input,#preview{position:absolute;inset:0;width:100%;height:100%;border-radius:14px;object-fit:contain}
+input{opacity:0;cursor:pointer}
+svg{display:block;margin:0 auto 20px}
+section{padding:24px 28px;display:flex;flex-direction:column}
+h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;margin:0 0 20px}
+#status{color:#53665b;overflow-wrap:anywhere}
+#status.error{color:#972d13}
+button{border:none;border-radius:10px;background:#17553c;color:white;padding:14px;font:600 16px system-ui;cursor:pointer;margin-top:auto}
+button:disabled{background:#dbe5d7;color:#47614e;cursor:default}
+dt{color:#53665b;font-size:14px}
+dd{margin:0 0 12px;font-size:21px;font-weight:600}
+dl{margin:0}
+footer{margin-top:22px}
+#samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}
+#samples div{background:white;border-radius:14px;padding:10px}
+#samples img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;margin-bottom:8px}
+#samples button{font-size:14px;padding:9px 12px;margin:10px 10px 0 0}
+a{color:#17553c;font-size:14px}
+h3{margin:24px 0 0;font:26px Georgia,serif}
+@media(max-width:680px){#samples{grid-template-columns:repeat(2,1fr)}#samples a{display:block;padding:6px 0}}
+@media(max-width:680px){article{grid-template-columns:1fr}#photo{min-height:245px}section{padding:20px 6px 4px}}
+</style>
+<main>
+<header><strong>PlantVillage</strong><small>ResNet-18 · Local CPU inference</small></header>
+<h1>Classify a leaf</h1>
+<p>Photograph one leaf in good light against a plain, neutral background. Keep the whole leaf in focus.</p>
+<article>
+<label id="photo">
+<span id="prompt">
+<svg width="88" height="88" viewBox="0 0 100 100" aria-hidden="true">
+<path d="M24 77Q3 30 81 10Q93 88 24 77" fill="#c3dd95" stroke="#275b41" stroke-width="3"/>
+<path d="M13 92Q44 51 70 27M33 68L34 42M47 52L65 51" stroke="#275b41" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg>
+<strong>Choose a photo</strong><br><small>JPEG or PNG · Up to 10 MB</small>
+</span>
+<img hidden alt="Selected leaf" id="preview">
+<input type="file" id="file" accept="image/jpeg,image/png" aria-label="Choose or replace leaf photo">
+</label>
+<section>
+<h2>Prediction</h2>
+<p id="status" role="status">Choose a photo to see the predicted crop and condition. Your image stays on this device.</p>
+<div id="result" hidden>
+<dl><dt>Crop</dt><dd id="crop"></dd><dt>Condition</dt><dd id="condition"></dd><dt>Model score</dt><dd id="score"></dd></dl>
+<p><small>The score is uncalibrated and does not measure diagnostic certainty.</small></p>
+</div>
+<button disabled id="classify">Classify leaf</button>
+</section>
+</article>
+<h3>No leaf handy?</h3>
+<small>Try a sample here or download its JPEG to upload later. Labels come from the validation set.</small>
+<div id="samples"></div>
+<small>Photos from <a href="https://github.com/spMohanty/PlantVillage-Dataset">PlantVillage</a>
+ · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a></small>
+<footer>Educational prototype for trained PlantVillage classes in controlled photos. Unknown crops and field photos can produce misleading results. Consult an expert for diagnosis.</footer>
+</main>
+<script>
+const byId = id => document.getElementById(id)
+const file = byId('file'), preview = byId('preview'), button = byId('classify')
+const statusText = byId('status'), result = byId('result')
+function error(message) {
+  statusText.className = 'error'
+  statusText.textContent = message
+}
+let selected
+const samples = ['Raspberry___healthy','Apple___Apple_scab','Grape___Black_rot','Potato___Late_blight']
+for (const name of samples) {
+  const label = name.replace('___',' · ').replaceAll('_',' ')
+  const path = '/samples/' + name + '.jpg'
+  const card = document.createElement('div')
+  card.innerHTML = `<img src="${path}" alt="${label}">${label}<br>
+    <button aria-label="Try ${label}">Try leaf</button>
+    <a href="${path}" download aria-label="Download ${label}">Download</a>`
+  card.querySelector('button').onclick = async () => {
+    busy(true)
+    result.hidden = true
+    try {
+      const response = await fetch(path)
+      if (!response.ok) throw new Error()
+      file.value = ''
+      showPhoto(await response.blob(), true)
+      byId('photo').scrollIntoView({block:'nearest'})
+    } catch {
+      error('Sample unavailable. Check that the app is running.')
+    } finally {
+      busy(false)
+    }
+  }
+  byId('samples').append(card)
+}
+function busy(value) {
+  file.disabled = value
+  for (const sample of document.querySelectorAll('#samples button')) sample.disabled = value
+  button.disabled = value || preview.hidden
+}
+file.onchange = () => showPhoto(file.files[0], false)
+function showPhoto(photo, classify) {
+  selected = photo
+  result.hidden = preview.hidden = button.disabled = true
+  byId('prompt').hidden = false
+  if (preview.src) URL.revokeObjectURL(preview.src)
+  if (!photo || !photo.size || photo.size > 10485760) return error('Choose a nonempty image up to 10 MB.')
+  if (!['image/jpeg','image/png'].includes(photo.type)) return error('Choose a JPEG or PNG photo.')
+  preview.onerror = () => error('This photo could not be opened. Try another image.')
+  preview.onload = () => {
+    if (preview.naturalWidth * preview.naturalHeight > 25000000) return error('Resize your photo to 25 megapixels or less.')
+    preview.hidden = button.disabled = false
+    byId('prompt').hidden = true
+    statusText.className = ''
+    statusText.textContent = 'Ready to classify. Select the photo to replace it.'
+    if (classify) button.click()
+  }
+  preview.src = URL.createObjectURL(photo)
+}
+button.onclick = async () => {
+  busy(true)
+  result.hidden = true
+  statusText.className = ''
+  statusText.textContent = 'Classifying…'
+  try {
+    const response = await fetch('/predict', {method:'POST', body:selected})
+    const data = await response.json()
+    if (!response.ok) return error(data.error)
+    byId('crop').textContent = data.crop.replaceAll('_',' ').trim()
+    byId('condition').textContent = data.disease.replaceAll('_',' ').trim()
+    byId('score').textContent = (100 * data.confidence).toFixed(1) + '%'
+    statusText.textContent = 'Select the photo to try another leaf.'
+    result.hidden = false
+  } catch {
+    error('Could not reach the classifier. Check that the app is running.')
+  } finally {
+    busy(false)
+  }
+}
+</script>
+</html>
