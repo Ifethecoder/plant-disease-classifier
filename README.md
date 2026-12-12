@@ -5,6 +5,7 @@ leaf photo. The selected ImageNet model classified **10,323 of 10,709 held-out
 PlantVillage images correctly** (96.40% accuracy, 0.9508 macro F1).
 
 [Review the experiment and failure cases](docs/experiment.md) ·
+[View the executed Colab notebook](notebooks/final_experiments_executed.ipynb) ·
 [Inspect the split audit](docs/dataset_audit.md)
 
 ## Try the classifier on a laptop

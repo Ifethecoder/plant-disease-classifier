@@ -120,6 +120,8 @@ A useful follow-up would be to photograph the same leaves against plain and clut
 
 ## Reproducing the work
 
+The [archived Colab notebook](../notebooks/final_experiments_executed.ipynb) shows all 45 epochs, validation plots, checkpoint selection and final test scores. You can inspect the saved outputs without connecting Google Drive or starting a GPU session.
+
 The [three training runs](settings.json) took about 90 minutes combined on a Colab Tesla T4, excluding setup, dataset downloads and final testing. The [README](../README.md) covers the laptop demo, offline software tests and full GPU workflow. The [October pilot](../notebooks/progress_demo.ipynb) used only 3,615 training images and five epochs. Its scores reflect a different training budget and are excluded from the comparison above.
 
 **Data and images.** Leaf photographs from [PlantVillage](https://huggingface.co/datasets/mohanty/PlantVillage) by Hughes and Salathé, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Figures include resized, annotated and transformed examples.
