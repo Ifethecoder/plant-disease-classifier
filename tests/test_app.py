@@ -1,4 +1,5 @@
 """Offline checks for the local upload demo."""
+import hashlib
 import json
 from io import BytesIO
 from pathlib import Path
@@ -10,8 +11,28 @@ import pytest
 import torch
 from PIL import Image
 
+import app
 from app import load_predictor, make_server
 from src.models import build_model, predict_image
+
+
+def test_verified_download_and_offline_reuse(tmp_path, monkeypatch):
+    monkeypatch.setattr(app, "ROOT", tmp_path)
+    monkeypatch.setattr(app, "MODEL_SHA256", hashlib.sha256(b"model").hexdigest())
+    monkeypatch.setattr(app, "urlopen", lambda *a, **kw: BytesIO(b"partial"))
+    with pytest.raises(ValueError, match="verification"):
+        app.default_checkpoint()
+    assert not (tmp_path / "weights/best.pt").exists()
+
+    monkeypatch.setattr(app, "urlopen", lambda *a, **kw: BytesIO(b"model"))
+    path = app.default_checkpoint()
+    assert path.read_bytes() == b"model"
+    monkeypatch.setattr(app, "urlopen", lambda *a, **kw: pytest.fail("Unexpected download"))
+    assert app.default_checkpoint() == path
+    path.write_bytes(b"custom")
+    with pytest.raises(ValueError, match="Checksum mismatch"):
+        app.default_checkpoint()
+    assert path.read_bytes() == b"custom"
 
 
 def test_checkpoint_errors(tmp_path):

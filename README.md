@@ -18,15 +18,17 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-The public checkpoint download is pending. If reproducing the training run,
-use the selected model printed in section 7. For the recorded experiment the file
-is `B_pretrained/best.pt`, epoch 10. Save it as `weights/best.pt` and run
+Run the app to download the [v1.0.0 checkpoint](https://github.com/Ifethecoder/plant-disease-classifier/releases/download/v1.0.0/best.pt)
+from GitHub on first launch (about 43 MB). It verifies the SHA-256 digest
+and reuses `weights/best.pt` offline on subsequent launches.
 
 ```bash
 python app.py
 ```
 
-Alternatively use `python app.py --checkpoint /path/to/best.pt`. The recorded
+For manual setup, save the linked file as `weights/best.pt`. To use your own
+trusted checkpoint, run `python app.py --checkpoint /path/to/best.pt`.
+The recorded model is `B_pretrained/best.pt` from epoch 10. The release
 file's SHA-256 is `ce6068c77b64032456dce6f4b0ea9331bbd52423cbef04ecc03645a13b005d89`.
 
 Open [the local demo](http://127.0.0.1:7860). Under **No leaf handy?**, choose

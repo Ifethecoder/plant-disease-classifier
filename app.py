@@ -1,11 +1,15 @@
 """Local PlantVillage demo. Start with python app.py --checkpoint path/to/best.pt."""
 import argparse
+import hashlib
 import json
 import pickle
+import tempfile
+from http.client import HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
 from threading import Lock
+from urllib.request import urlopen
 
 from PIL import Image, ImageOps
 
@@ -13,6 +17,34 @@ from src.models import load_model, predict_image
 
 ROOT = Path(__file__).resolve().parent
 MAX_BYTES = 10 * 1024 * 1024
+MODEL_URL = "https://github.com/Ifethecoder/plant-disease-classifier/releases/download/v1.0.0/best.pt"
+MODEL_SHA256 = "ce6068c77b64032456dce6f4b0ea9331bbd52423cbef04ecc03645a13b005d89"
+
+
+def default_checkpoint():
+    path = ROOT / "weights/best.pt"
+    if path.exists():
+        if hashlib.sha256(path.read_bytes()).hexdigest() != MODEL_SHA256:
+            raise ValueError(f"Checksum mismatch at {path}. Move it aside to download v1.0.0 "
+                             "or use --checkpoint for your own trusted model.")
+        return path
+
+    print("Downloading PlantVillage v1.0.0 from GitHub (43 MB)…", flush=True)
+    try:
+        with urlopen(MODEL_URL, timeout=60) as response:
+            data = response.read(45_000_000)
+    except (OSError, HTTPException) as error:
+        raise ValueError(f"Download failed ({error}). Save {MODEL_URL} to {path} and retry.") from error
+    if hashlib.sha256(data).hexdigest() != MODEL_SHA256:
+        raise ValueError("Downloaded weights failed verification. No checkpoint was saved.")
+
+    path.parent.mkdir(exist_ok=True)
+    # Publish only the complete file, without replacing a concurrent download.
+    with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / "best.pt"
+        temporary.write_bytes(data)
+        path.hardlink_to(temporary)
+    return path
 
 
 def load_predictor(path):
@@ -86,11 +118,12 @@ def make_server(predict, port):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--checkpoint", type=Path, default=ROOT / "weights/best.pt")
+    parser.add_argument("--checkpoint", type=Path, help="Use a trusted local model instead of v1.0.0")
     parser.add_argument("--port", type=int, default=7860)
     args = parser.parse_args()
     try:
-        with make_server(load_predictor(args.checkpoint), args.port) as server:
+        checkpoint = args.checkpoint or default_checkpoint()
+        with make_server(load_predictor(checkpoint), args.port) as server:
             print(f"Open http://127.0.0.1:{server.server_port}  •  Ctrl+C to stop", flush=True)
             server.serve_forever()
     except (ValueError, OSError, OverflowError) as error:
