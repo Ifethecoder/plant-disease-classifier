@@ -5,7 +5,7 @@ and leaf map before split implementation. Metadata checks included counts,
 duplicate paths, class labels and overlapping leaf identifiers. The saved Colab
 run reproduces these metadata checks and includes a training-image gallery for
 visual inspection before training. Displaying the gallery does not establish
-disease-label correctness. The test set remains reserved for final evaluation.
+disease-label correctness. The final run used test images only after checkpoint selection.
 
 Dataset: [mohanty/PlantVillage](https://huggingface.co/datasets/mohanty/PlantVillage).
 Revision: `9e97599868962bd0079b8db4b7f1efa9185fa1e7`.

@@ -1,0 +1,37 @@
+{
+  "seed": 42,
+  "epochs": 15,
+  "batch": 32,
+  "size": 224,
+  "lr": 0.001,
+  "variants": {
+    "A_random": [
+      false,
+      false
+    ],
+    "B_pretrained": [
+      true,
+      false
+    ],
+    "C_affine": [
+      true,
+      true
+    ]
+  },
+  "environment": {
+    "python": "3.13.18",
+    "packages": {
+      "datasets": "5.0.1",
+      "huggingface-hub": "1.33.0",
+      "numpy": "2.4.6",
+      "scikit-learn": "1.6.1",
+      "matplotlib": "3.10.0",
+      "Pillow": "13.0.0"
+    }
+  },
+  "source_revision": "a775e828fffcd58d9af0ea24caf62abf79c0fb71",
+  "source_sha256": "b3f40bbe5458de2a896ac9b0bb293334da028dbda397c0f71cfa3528e480e438",
+  "gpu": "Tesla T4",
+  "torch": "2.14.1+cu130",
+  "torchvision": "0.29.1+cu130"
+}
